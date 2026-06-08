@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { CenterType } from '@/lib/database.types';
+import { createSupabaseAdminClient, hasServiceRole } from '@/lib/supabase/admin';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { colorFromString, initials as makeInitials } from '@/lib/utils';
 
@@ -24,6 +25,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  // First-run provisioning creates a center, the caller's own staff row, and
+  // their admin role in one shot. Under RLS none of these rows are visible to
+  // the user yet (they aren't staff/admin until the very rows being inserted
+  // exist), so the bootstrap runs with the service role — same pattern as the
+  // staff-invite route. The user's identity is already verified via getUser().
+  if (!hasServiceRole()) {
+    return NextResponse.json(
+      { error: 'Server is missing SUPABASE_SERVICE_ROLE_KEY, required to provision a new center.' },
+      { status: 503 },
+    );
+  }
+  const admin = createSupabaseAdminClient();
+
   let body: OnboardBody;
   try {
     body = await request.json();
@@ -39,7 +53,7 @@ export async function POST(request: Request) {
   const fullName = body.staff?.full_name?.trim() || user.email || 'New staff';
   const centerType: CenterType = body.center.type ?? 'clinic';
 
-  const { data: center, error: centerErr } = await supabase
+  const { data: center, error: centerErr } = await admin
     .from('centers')
     .insert({
       name: centerName,
@@ -57,7 +71,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const { data: staff, error: staffErr } = await supabase
+  const { data: staff, error: staffErr } = await admin
     .from('staff')
     .insert({
       user_id: user.id,
@@ -73,27 +87,27 @@ export async function POST(request: Request) {
     .single();
 
   if (staffErr || !staff) {
-    await supabase.from('centers').delete().eq('id', center.id);
+    await admin.from('centers').delete().eq('id', center.id);
     return NextResponse.json(
       { error: `Could not create staff record: ${staffErr?.message ?? 'unknown error'}` },
       { status: 500 },
     );
   }
 
-  const { error: roleErr } = await supabase
+  const { error: roleErr } = await admin
     .from('role_assignments')
     .insert({ staff_id: staff.id, role: 'admin' });
 
   if (roleErr) {
-    await supabase.from('staff').delete().eq('id', staff.id);
-    await supabase.from('centers').delete().eq('id', center.id);
+    await admin.from('staff').delete().eq('id', staff.id);
+    await admin.from('centers').delete().eq('id', center.id);
     return NextResponse.json(
       { error: `Could not assign admin role: ${roleErr.message}` },
       { status: 500 },
     );
   }
 
-  await supabase.from('audit_log').insert([
+  await admin.from('audit_log').insert([
     {
       user_id: user.id,
       staff_id: staff.id,

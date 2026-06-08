@@ -24,6 +24,7 @@ export async function createSupabaseServerClient(authToken?: string) {
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
       {
+        db: { schema: 'synchro' },
         global: { headers: { Authorization: `Bearer ${token}` } },
         auth: { autoRefreshToken: false, persistSession: false },
       },
@@ -34,6 +35,7 @@ export async function createSupabaseServerClient(authToken?: string) {
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
+      db: { schema: 'synchro' },
       cookies: {
         getAll() { return cookieStore.getAll(); },
         setAll(cookiesToSet) {

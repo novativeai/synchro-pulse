@@ -15,6 +15,7 @@ export function createSupabaseAdminClient() {
     );
   }
   return createClient<Database>(url, serviceKey, {
+    db: { schema: 'synchro' },
     auth: { autoRefreshToken: false, persistSession: false },
   });
 }
