@@ -22,17 +22,17 @@ let warnedMock = false;
 function warnMockOnce(): void {
   if (warnedMock) return;
   warnedMock = true;
-  console.warn('R2 non configuré - Mode simulation activé');
+  console.warn('R2 non configuré - stockage local activé (./.local-uploads via /api/mock-r2)');
 }
 
 /**
- * Same-origin stand-in URL served by /api/_mock-r2 in simulation mode. The key
- * (which contains slashes) is preserved as path segments so a later download
- * resolves the same placeholder.
+ * Same-origin stand-in URL served by /api/mock-r2 when R2 is not configured.
+ * The key (which contains slashes) is preserved as path segments so the PUT that
+ * stores the bytes and the later GET that serves them resolve to the same file.
  */
 function mockUrl(key: string): string {
   const path = key.split('/').map(encodeURIComponent).join('/');
-  return `/api/_mock-r2/${path}`;
+  return `/api/mock-r2/${path}`;
 }
 
 let cached: S3Client | null = null;
