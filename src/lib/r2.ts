@@ -1,13 +1,39 @@
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 
-const ACCOUNT_ID = process.env.R2_ACCOUNT_ID!;
-const ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID!;
-const SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY!;
-const BUCKET = process.env.R2_BUCKET_NAME!;
-const ENDPOINT = process.env.R2_ENDPOINT ?? `https://${ACCOUNT_ID}.r2.cloudflarestorage.com`;
+const ACCOUNT_ID = process.env.R2_ACCOUNT_ID ?? '';
+const ACCESS_KEY_ID = process.env.R2_ACCESS_KEY_ID ?? '';
+const SECRET_ACCESS_KEY = process.env.R2_SECRET_ACCESS_KEY ?? '';
+const BUCKET = process.env.R2_BUCKET_NAME ?? '';
+const ENDPOINT = process.env.R2_ENDPOINT || (ACCOUNT_ID ? `https://${ACCOUNT_ID}.r2.cloudflarestorage.com` : '');
 const PUBLIC_URL = process.env.R2_PUBLIC_URL ?? '';
 const PREFIX = process.env.R2_PREFIX ?? 'synchro-pulse';
+
+/**
+ * R2 is only usable when every credential needed to sign a request is present.
+ * When any is missing we fall back to simulation mode instead of crashing the
+ * route at runtime (an unconfigured S3Client throws "Credential is missing").
+ */
+export function isR2Configured(): boolean {
+  return Boolean(ACCESS_KEY_ID && SECRET_ACCESS_KEY && BUCKET && ENDPOINT);
+}
+
+let warnedMock = false;
+function warnMockOnce(): void {
+  if (warnedMock) return;
+  warnedMock = true;
+  console.warn('R2 non configuré - Mode simulation activé');
+}
+
+/**
+ * Same-origin stand-in URL served by /api/_mock-r2 in simulation mode. The key
+ * (which contains slashes) is preserved as path segments so a later download
+ * resolves the same placeholder.
+ */
+function mockUrl(key: string): string {
+  const path = key.split('/').map(encodeURIComponent).join('/');
+  return `/api/_mock-r2/${path}`;
+}
 
 let cached: S3Client | null = null;
 
@@ -47,6 +73,10 @@ export const ALLOWED_IMAGING_MIME = new Set([
 export const MAX_IMAGING_BYTES = 100 * 1024 * 1024; // 100 MB cap per file
 
 export async function presignUpload(key: string, contentType: string, contentLength?: number, expiresIn = 600) {
+  if (!isR2Configured()) {
+    warnMockOnce();
+    return mockUrl(key);
+  }
   const cmd = new PutObjectCommand({
     Bucket: BUCKET,
     Key: key,
@@ -57,11 +87,19 @@ export async function presignUpload(key: string, contentType: string, contentLen
 }
 
 export async function presignDownload(key: string, expiresIn = 600) {
+  if (!isR2Configured()) {
+    warnMockOnce();
+    return mockUrl(key);
+  }
   const cmd = new GetObjectCommand({ Bucket: BUCKET, Key: key });
   return getSignedUrl(client(), cmd, { expiresIn });
 }
 
 export function publicUrl(key: string): string {
+  if (!isR2Configured()) {
+    warnMockOnce();
+    return mockUrl(key);
+  }
   if (!PUBLIC_URL) return '';
   return `${PUBLIC_URL.replace(/\/$/, '')}/${key}`;
 }
