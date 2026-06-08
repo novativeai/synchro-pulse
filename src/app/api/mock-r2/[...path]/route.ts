@@ -13,7 +13,9 @@ import { dirname, join, normalize, sep } from 'node:path';
 // So you can really upload AND view files in the UI with no cloud account. The
 // store lives on local disk (./.local-uploads, gitignored) and is dev-only — no
 // auth, no PHI guarantees. Real deployments set the R2_* env vars and never hit
-// this route.
+// this route. The dev-only filesystem I/O makes Next's output file tracer flag a
+// benign "whole project traced" warning, suppressed via outputFileTracingExcludes
+// for this route in next.config.ts.
 // =============================================================================
 
 export const runtime = 'nodejs';

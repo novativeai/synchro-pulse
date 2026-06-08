@@ -68,7 +68,18 @@ export default function AiDatasetDetail({ params }: { params: Promise<{ id: stri
         push(`Export failed: ${err.error}`, { variant: 'danger' });
         return;
       }
-      push('Live export request started');
+      // Stream the de-identified JSONL to a file download.
+      const blob = await res.blob();
+      const count = res.headers.get('X-Item-Count') ?? '0';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `dataset-${(dataset?.name ?? id).replace(/[^\w]/g, '_')}-${new Date().toISOString().slice(0, 10)}.jsonl`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      push(`Exported ${count} de-identified records (JSONL by split)`);
     } finally {
       setExporting(false);
     }
