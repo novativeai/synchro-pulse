@@ -88,12 +88,7 @@ export default function AiDataLakePage() {
           </div>
         )}
         {datasets.map((d) => (
-          <button
-            key={d.id}
-            className="card"
-            style={{ textAlign: 'left', cursor: 'pointer' }}
-            onClick={() => router.push(`/ai-data/${d.id}`)}
-          >
+          <button key={d.id} className="card" style={{ textAlign: 'left', cursor: 'pointer' }} onClick={() => router.push(`/ai-data/${d.id}`)}>
             <div className="card-h">
               <h3>{d.name}</h3>
               <Pill variant={d.status === 'sealed' ? 'completed' : d.status === 'exported' ? 'active' : 'draft'}>{d.status}</Pill>
@@ -128,7 +123,7 @@ export default function AiDataLakePage() {
 function CreateDatasetModal({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string) => void }) {
   const { active } = useAuth();
   const [name, setName] = useState('');
-  const [purpose, setPurpose] = useState('imaging_classification');
+  const [purpose, setPurpose] = useState('other');
   const [description, setDescription] = useState('');
   const [sourceTypes, setSourceTypes] = useState<AiSourceType[]>(['imaging_study']);
   const [busy, setBusy] = useState(false);
@@ -136,7 +131,7 @@ function CreateDatasetModal({ open, onClose, onCreated }: { open: boolean; onClo
   useEffect(() => {
     if (open) {
       setName('');
-      setPurpose('imaging_classification');
+      setPurpose('other');
       setDescription('');
       setSourceTypes(['imaging_study']);
     }

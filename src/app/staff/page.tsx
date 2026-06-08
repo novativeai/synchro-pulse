@@ -9,7 +9,7 @@ import { RolePill } from '@/components/ui/pill';
 import { useToast } from '@/components/ui/toast';
 import type { RoleKey, Staff } from '@/lib/database.types';
 import { ALL_ROLES, ROLE_LABEL } from '@/lib/rbac';
-import { getSupabase } from '@/lib/supabase/client';
+import { authHeaders, getSupabase } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/utils';
 import { useAuth } from '@/store/auth';
 
@@ -173,7 +173,7 @@ function InviteStaffModal({
     try {
       const res = await fetch(`/api/staff/invite?center=${active.center.id}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
         body: JSON.stringify({
           email: email.trim(),
           full_name: name.trim(),

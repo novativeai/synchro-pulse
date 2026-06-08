@@ -14,7 +14,7 @@ import type {
   Patient,
   Staff,
 } from '@/lib/database.types';
-import { getSupabase } from '@/lib/supabase/client';
+import { authHeaders, getSupabase } from '@/lib/supabase/client';
 import { fmtDateTime, relativeTime } from '@/lib/utils';
 import { useAuth } from '@/store/auth';
 
@@ -77,7 +77,7 @@ export default function ImagingDetail({ params }: { params: Promise<{ id: string
     (async () => {
       const res = await fetch('/api/imaging/view-url', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
         body: JSON.stringify({ fileId: activeFileId }),
       });
       if (!res.ok) return;
@@ -99,7 +99,7 @@ export default function ImagingDetail({ params }: { params: Promise<{ id: string
     setUploading(true);
     const presignRes = await fetch('/api/imaging/upload-url', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
       body: JSON.stringify({
         studyId: study.id,
         fileName: file.name,

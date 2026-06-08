@@ -14,8 +14,7 @@ export function createSupabaseAdminClient() {
       'SUPABASE_SERVICE_ROLE_KEY is not set. Get the key from Supabase Studio → Project Settings → API → service_role, then set it in .env.local.',
     );
   }
-  return createClient<Database, 'synchro'>(url, serviceKey, {
-    db: { schema: 'synchro' },
+  return createClient<Database>(url, serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 }

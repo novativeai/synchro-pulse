@@ -10,7 +10,7 @@ import {
 } from 'react';
 import { audit } from '@/lib/audit';
 import type { Center, RoleKey, Staff } from '@/lib/database.types';
-import { can, type Permission, rolesToPermissions } from '@/lib/rbac';
+import { can, type Permission } from '@/lib/rbac';
 import { getSupabase } from '@/lib/supabase/client';
 import { colorFromString, initials as makeInitials } from '@/lib/utils';
 
@@ -89,7 +89,12 @@ async function loadActive(userId: string): Promise<{
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<AuthState>({ loading: true, user: null, active: null, centers: [] });
+  const [state, setState] = useState<AuthState>({
+    loading: true,
+    user: null,
+    active: null,
+    centers: [],
+  });
 
   const reload = useCallback(async (userId: string, email: string) => {
     const { centers, active } = await loadActive(userId);
@@ -99,6 +104,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const supabase = getSupabase();
     let mounted = true;
+
     supabase.auth.getSession().then(async ({ data }) => {
       if (!mounted) return;
       if (data.session?.user) {
@@ -107,6 +113,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setState({ loading: false, user: null, active: null, centers: [] });
       }
     });
+
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!mounted) return;
       if (!session?.user) {
@@ -118,6 +125,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (mounted) reload(u.id, u.email ?? '');
       }, 0);
     });
+
     return () => {
       mounted = false;
       sub.subscription.unsubscribe();
@@ -188,19 +196,4 @@ export function useAuth() {
   const ctx = useContext(Ctx);
   if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
   return ctx;
-}
-
-export function useActiveStaff() {
-  const { active } = useAuth();
-  return active;
-}
-
-export function useCenterId(): string | null {
-  const { active } = useAuth();
-  return active?.center.id ?? null;
-}
-
-export function usePermissions(): Set<Permission> {
-  const { active } = useAuth();
-  return rolesToPermissions(active?.roles ?? []);
 }

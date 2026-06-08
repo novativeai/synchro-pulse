@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { CenterType } from '@/lib/database.types';
+import { getSupabase } from '@/lib/supabase/client';
 import { useAuth } from '@/store/auth';
 
 const CENTER_TYPES: { value: CenterType; label: string }[] = [
@@ -31,9 +32,17 @@ export default function OnboardingPage() {
     setBusy(true);
     setErr(null);
 
+    const supabase = getSupabase();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
     const res = await fetch('/api/auth/onboard', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+      },
       body: JSON.stringify({
         center: {
           name: name.trim(),

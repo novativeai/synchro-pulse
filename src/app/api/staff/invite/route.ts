@@ -134,7 +134,7 @@ export async function POST(request: Request) {
   // Audit
   await admin.from('audit_log').insert({
     user_id: user.id,
-    staff_id: center.id,
+    staff_id: staffRow.id,
     center_id: center.center_id,
     action: 'invite',
     entity: 'staff',

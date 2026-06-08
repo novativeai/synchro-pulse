@@ -1,4 +1,5 @@
 import type { Json } from '@/lib/database.types';
+import { authHeaders } from '@/lib/supabase/client';
 
 export type AuditAction =
   | 'create' | 'read' | 'update' | 'delete' | 'export'
@@ -27,12 +28,15 @@ interface AuditInput {
  */
 export function audit({ action, entity, entityId = null, metadata = null }: AuditInput): void {
   if (typeof window === 'undefined') return;
-  void fetch('/api/audit', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    keepalive: true,
-    body: JSON.stringify({ action, entity, entity_id: entityId, metadata }),
-  }).catch((err: unknown) => {
+  void (async () => {
+    const auth = await authHeaders();
+    await fetch('/api/audit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...auth },
+      keepalive: true,
+      body: JSON.stringify({ action, entity, entity_id: entityId, metadata }),
+    });
+  })().catch((err: unknown) => {
     console.warn('[audit] dispatch failed', err);
   });
 }

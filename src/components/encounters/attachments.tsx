@@ -6,7 +6,7 @@ import { Pill } from '@/components/ui/pill';
 import { useToast } from '@/components/ui/toast';
 import { audit } from '@/lib/audit';
 import type { EncounterAttachment } from '@/lib/database.types';
-import { getSupabase } from '@/lib/supabase/client';
+import { authHeaders, getSupabase } from '@/lib/supabase/client';
 import { fmtDateTime } from '@/lib/utils';
 import { useAuth } from '@/store/auth';
 
@@ -41,7 +41,7 @@ export function EncounterAttachments({ encounterId, centerId }: { encounterId: s
     setUploading(true);
     const presign = await fetch('/api/encounters/attachment-upload-url', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
       body: JSON.stringify({
         encounterId,
         fileName: file.name,
@@ -103,7 +103,7 @@ export function EncounterAttachments({ encounterId, centerId }: { encounterId: s
     setPreviewUrl(null);
     const res = await fetch('/api/encounters/attachment-view-url', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
       body: JSON.stringify({ attachmentId: it.id }),
     });
     if (res.ok) {
