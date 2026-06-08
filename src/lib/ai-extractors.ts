@@ -262,3 +262,25 @@ export function deterministicSplit(seed: string, key: string, ratios = { train: 
   if (u < ratios.train + ratios.val) return 'val';
   return 'test';
 }
+
+// =====================================================================
+// Frozen-version manifest. One membership row per dataset item.
+// =====================================================================
+export interface ManifestEntry {
+  source_type: string;
+  source_id: string;
+  split: string;
+}
+
+/**
+ * Canonical, order-independent serialization of a frozen version's membership.
+ * Hashing this string with SHA-256 yields the immutable manifest hash. The split
+ * seed is bound in, so two versions with identical members but a different seed
+ * (hence different splits) produce different hashes.
+ */
+export function canonicalManifest(seed: string, entries: ManifestEntry[]): string {
+  const lines = entries
+    .map((e) => `${e.source_type}:${e.source_id}:${e.split}`)
+    .sort();
+  return `seed=${seed}\n${lines.join('\n')}`;
+}

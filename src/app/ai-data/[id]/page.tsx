@@ -10,6 +10,8 @@ import { authHeaders, getSupabase } from '@/lib/supabase/client';
 import { fmtDate } from '@/lib/utils';
 import { useAuth } from '@/store/auth';
 
+type SplitCounts = { train: number; val: number; test: number };
+
 export default function AiDatasetDetail({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
@@ -17,7 +19,9 @@ export default function AiDatasetDetail({ params }: { params: Promise<{ id: stri
   const { push } = useToast();
   const [dataset, setDataset] = useState<AiDataset | null>(null);
   const [versions, setVersions] = useState<AiDatasetVersion[]>([]);
+  const [splits, setSplits] = useState<Record<string, SplitCounts>>({});
   const [exporting, setExporting] = useState(false);
+  const [freezing, setFreezing] = useState(false);
 
   const reload = useMemo(() => async () => {
     if (!active) return;
@@ -28,6 +32,25 @@ export default function AiDatasetDetail({ params }: { params: Promise<{ id: stri
     ]);
     setDataset(d ?? null);
     setVersions(v ?? []);
+
+    // Reflect the materialized split per frozen version.
+    const versionIds = (v ?? []).map((x) => x.id);
+    if (versionIds.length > 0) {
+      const { data: vi } = await supabase
+        .from('ai_dataset_version_items')
+        .select('version_id, split')
+        .in('version_id', versionIds);
+      const agg: Record<string, SplitCounts> = {};
+      for (const row of vi ?? []) {
+        const c = (agg[row.version_id] ??= { train: 0, val: 0, test: 0 });
+        if (row.split === 'train') c.train += 1;
+        else if (row.split === 'val') c.val += 1;
+        else if (row.split === 'test') c.test += 1;
+      }
+      setSplits(agg);
+    } else {
+      setSplits({});
+    }
   }, [active, id]);
 
   useEffect(() => {
@@ -51,6 +74,27 @@ export default function AiDatasetDetail({ params }: { params: Promise<{ id: stri
     }
   };
 
+  const freeze = async () => {
+    setFreezing(true);
+    try {
+      const res = await fetch(`/api/ai-datasets/${id}/freeze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(await authHeaders()) },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json().catch(() => ({ error: 'Freeze failed' }));
+      if (!res.ok) {
+        push(`Freeze failed: ${data.error ?? 'error'}`, { variant: 'danger' });
+        return;
+      }
+      const s: SplitCounts = data.split ?? { train: 0, val: 0, test: 0 };
+      push(`Frozen ${data.version_label} — ${data.item_count} items (train ${s.train} · val ${s.val} · test ${s.test})`);
+      await reload();
+    } finally {
+      setFreezing(false);
+    }
+  };
+
   if (!active) return null;
   if (!dataset) return <div className="page"><div className="muted">Loading dataset…</div></div>;
 
@@ -69,26 +113,41 @@ export default function AiDatasetDetail({ params }: { params: Promise<{ id: stri
           <div className="muted text-sm">{dataset.purpose ?? '—'} · {dataset.item_count} items</div>
           {dataset.description && <div className="text-sm mt-4">{dataset.description}</div>}
         </div>
-        {can('ai.read') && (
-          <button className="btn btn-outline" onClick={exportLive} disabled={exporting}>
-            <I.Download size={13} /> {exporting ? 'Exporting…' : 'Export live'}
-          </button>
-        )}
+        <div className="flex-row gap-8">
+          {can('ai.curate') && (
+            <button className="btn btn-primary" onClick={freeze} disabled={freezing}>
+              <I.Lock size={13} /> {freezing ? 'Freezing…' : 'Freeze version'}
+            </button>
+          )}
+          {can('ai.read') && (
+            <button className="btn btn-outline" onClick={exportLive} disabled={exporting}>
+              <I.Download size={13} /> {exporting ? 'Exporting…' : 'Export live'}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="card">
         <div className="card-h"><h3>Versions</h3></div>
         <div className="card-b">
           {versions.length === 0 && <div className="muted text-sm">No frozen versions yet.</div>}
-          {versions.map((v) => (
-            <div key={v.id} className="flex-row justify-between items-center mb-8">
-              <div>
-                <div style={{ fontWeight: 600 }}>{v.version_label}</div>
-                <div className="muted text-sm">{v.item_count} items · {fmtDate(v.frozen_at)}</div>
+          {versions.map((v) => {
+            const s = splits[v.id];
+            return (
+              <div key={v.id} className="flex-row justify-between items-center mb-8">
+                <div>
+                  <div style={{ fontWeight: 600 }}>{v.version_label}</div>
+                  <div className="muted text-sm">
+                    {v.item_count} items · {fmtDate(v.frozen_at)}
+                    {s && <> · train {s.train} · val {s.val} · test {s.test}</>}
+                  </div>
+                </div>
+                <span title={v.manifest_hash ?? undefined}>
+                  <Pill variant="ordered">{v.manifest_hash?.slice(0, 23) ?? 'no-hash'}</Pill>
+                </span>
               </div>
-              <Pill variant="ordered">{v.manifest_hash?.slice(0, 16) ?? 'no-hash'}</Pill>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>
